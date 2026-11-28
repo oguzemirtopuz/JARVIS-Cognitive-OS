@@ -142,6 +142,21 @@ LANG = {
         "language_select":    "Language",
         "vision_analysis":    "👁 VISION & ANALYSIS",
         "sys_prefs":          "⚙ SYSTEM & PREFERENCES",
+        "proactive_title":    "PROACTIVE INTELLIGENCE STATUS",
+        "proactive_status":   "ACTIVE — MONITORING MODE",
+        "proactive_l1":       "> System resources optimized",
+        "proactive_l2":       "> Context memory synchronized",
+        "proactive_l3":       "> Background agents ready",
+        "live_telemetry":     "LIVE TELEMETRY",
+        "latency_label":      "LATENCY: 12 ms",
+        "flow_label":         "DATA FLOW: 84 MB/s",
+        "task_stream":        "TASK STREAM",
+        "task_health":        "System Health Scan",
+        "task_memory":        "Memory Indexing",
+        "task_proactive":     "Proactive Analysis Engine",
+        "task_network":       "Network Security Audit",
+        "cpu_threads":        "CPU THREADS",
+        "mem_reserved":       "MEMORY RESERVED",
     },
     "tr": {
         "title":              "J.A.R.V.I.S. — Sistem Kontrol Merkezi",
@@ -213,6 +228,21 @@ LANG = {
         "language_select":    "Dil Seçimi",
         "vision_analysis":    "👁 GÖRÜŞ & ANALİZ",
         "sys_prefs":          "⚙ SİSTEM & TERCİHLER",
+        "proactive_title":    "PROAKTİF ZEKA DURUMU",
+        "proactive_status":   "AKTİF — İZLEME MODU",
+        "proactive_l1":       "> Sistem kaynakları optimize edildi",
+        "proactive_l2":       "> Bağlam belleği senkronize edildi",
+        "proactive_l3":       "> Arka plan ajanları hazır",
+        "live_telemetry":     "CANLI TELEMETRİ",
+        "latency_label":      "GECİKME: 12 ms",
+        "flow_label":         "VERİ AKIŞI: 84 MB/s",
+        "task_stream":        "GÖREV AKIŞI",
+        "task_health":        "Sistem Sağlık Taraması",
+        "task_memory":        "Bellek İndeksleme",
+        "task_proactive":     "Proaktif Analiz Motoru",
+        "task_network":       "Ağ Güvenlik Denetimi",
+        "cpu_threads":        "CPU KULLANIMI",
+        "mem_reserved":       "BELLEK KULLANIMI",
     }
 }
 
@@ -484,9 +514,14 @@ class JarvisInterface:
         self.last_cmd_lbl.configure(text=strings["last_command"])
         self.last_resp_lbl.configure(text=strings["last_response"])
         self.screen_lbl.configure(text=strings["screen_analysis"])
-        self.entry_mode_lbl.configure(text=strings["entry_mode"])
-        self.voice_icon_lbl.configure(text=strings["voice"])
-        self.written_icon_lbl.configure(text=strings["written"])
+        if hasattr(self, "cpu_title_lbl"):
+            self.cpu_title_lbl.configure(text=strings["cpu_threads"])
+        if hasattr(self, "ram_title_lbl"):
+            self.ram_title_lbl.configure(text=strings["mem_reserved"])
+        if hasattr(self, "btn_mode_voice"):
+            self.btn_mode_voice.configure(text=strings["voice"])
+        if hasattr(self, "btn_mode_text"):
+            self.btn_mode_text.configure(text=strings["written"])
         self.copyright_lbl.configure(text=strings["copyright"])
 
         # Update vision_lbl if it is currently showing the waiting placeholder
@@ -530,8 +565,32 @@ class JarvisInterface:
             
         self.send_btn.configure(text=strings["send_btn"])
 
-        # System status bar (Mission Control)
-        self.vitals_label.configure(text=strings["system_status"])
+        # Mission Control cards translation
+        if hasattr(self, "proactive_title_lbl"):
+            self.proactive_title_lbl.configure(text=strings["proactive_title"])
+            self.proactive_status_lbl.configure(text=strings["proactive_status"])
+            for idx, lbl in enumerate(getattr(self, "proactive_line_lbls", [])):
+                lbl.configure(text=strings[f"proactive_l{idx + 1}"])
+        if hasattr(self, "telemetry_title_lbl"):
+            self.telemetry_title_lbl.configure(text=strings["live_telemetry"])
+            self.lat_lbl.configure(text=strings["latency_label"])
+            self.flow_lbl.configure(text=strings["flow_label"])
+        if hasattr(self, "task_stream_title_lbl"):
+            self.task_stream_title_lbl.configure(text=strings["task_stream"])
+            # Başlangıç görev isimlerini mevcut dile çevir
+            other_lang = "en" if L == "tr" else "tr"
+            key_map = {
+                LANG[other_lang]["task_health"]: strings["task_health"],
+                LANG[other_lang]["task_memory"]: strings["task_memory"],
+                LANG[other_lang]["task_proactive"]: strings["task_proactive"],
+                LANG[other_lang]["task_network"]: strings["task_network"],
+            }
+            if hasattr(self, "_task_rows"):
+                self._task_rows = [
+                    (key_map.get(name, name), ts, col)
+                    for name, ts, col in self._task_rows
+                ]
+                self._render_task_rows()
 
         # Memory panel
         self.mem_title_lbl.configure(text=strings["memory_mgmt"])
@@ -689,7 +748,8 @@ class JarvisInterface:
         # CPU
         cpu_header = tk.Frame(telemetry_box, bg=BG_CARD)
         cpu_header.pack(fill="x", padx=10, pady=(6, 2))
-        tk.Label(cpu_header, text="CPU THREADS", font=("Consolas", 8), fg=TEXT_DIM, bg=BG_CARD).pack(side="left")
+        self.cpu_title_lbl = tk.Label(cpu_header, text=self._t("cpu_threads"), font=("Consolas", 8), fg=TEXT_DIM, bg=BG_CARD)
+        self.cpu_title_lbl.pack(side="left")
         self.cpu_lbl = tk.Label(cpu_header, text="0%", font=("Consolas", 8, "bold"), fg=TEXT_MAIN, bg=BG_CARD)
         self.cpu_lbl.pack(side="right")
 
@@ -701,7 +761,8 @@ class JarvisInterface:
         # RAM
         ram_header = tk.Frame(telemetry_box, bg=BG_CARD)
         ram_header.pack(fill="x", padx=10, pady=(2, 2))
-        tk.Label(ram_header, text="MEMORY RESERVED", font=("Consolas", 8), fg=TEXT_DIM, bg=BG_CARD).pack(side="left")
+        self.ram_title_lbl = tk.Label(ram_header, text=self._t("mem_reserved"), font=("Consolas", 8), fg=TEXT_DIM, bg=BG_CARD)
+        self.ram_title_lbl.pack(side="left")
         self.ram_lbl = tk.Label(ram_header, text="0%", font=("Consolas", 8, "bold"), fg=TEXT_MAIN, bg=BG_CARD)
         self.ram_lbl.pack(side="right")
 
@@ -777,20 +838,33 @@ class JarvisInterface:
     def _set_entry_mode(self, is_text: bool):
         """Giriş modunu (Sesli / Yazılı) dinamik günceller."""
         self.text_mode = is_text
+        if self.engine:
+            self.engine.text_mode = is_text
+
         if is_text:
             self.btn_mode_text.configure(fg_color=ACCENT_BLUE, text_color="#0A0C12", font=("Consolas", 10, "bold"))
             self.btn_mode_voice.configure(fg_color="transparent", text_color=TEXT_MUTED, font=("Consolas", 10))
-            if hasattr(self, "text_input_frame"):
-                self.text_input_frame.pack(fill="x", side="bottom", padx=10, pady=5)
+            if hasattr(self, "voice_lbl"):
+                self.voice_lbl.pack_forget()
+            if hasattr(self, "text_entry"):
+                self.text_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+            if hasattr(self, "send_btn"):
+                self.send_btn.pack(side="right")
+            self._update_status("text_mode")
             self._append_log(self._t("text_mode_active"), "system")
         else:
             self.btn_mode_voice.configure(fg_color=ACCENT_BLUE, text_color="#0A0C12", font=("Consolas", 10, "bold"))
             self.btn_mode_text.configure(fg_color="transparent", text_color=TEXT_MUTED, font=("Consolas", 10))
-            if hasattr(self, "text_input_frame"):
-                self.text_input_frame.pack_forget()
+            if hasattr(self, "text_entry"):
+                self.text_entry.pack_forget()
+            if hasattr(self, "send_btn"):
+                self.send_btn.pack_forget()
+            if hasattr(self, "voice_lbl"):
+                self.voice_lbl.pack(side="left", expand=True)
+            self._update_status("voice_mode")
             self._append_log(self._t("voice_mode_active"), "system")
-        if self.engine:
-            self.engine.text_mode = is_text
+            if self.engine:
+                self.engine.reset_audio()
 
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -818,11 +892,13 @@ class JarvisInterface:
         self.card_proactive.grid(row=0, column=0, sticky="nsew", padx=(0, 6), pady=0)
 
         # Başlık ve Durum
-        tk.Label(self.card_proactive, text="PROAKTİF ZEKA DURUMU",
-                 font=("Consolas", 8, "bold"), fg=TEXT_DIM, bg=BG_CARD).pack(anchor="w", padx=16, pady=(14, 2))
+        self.proactive_title_lbl = tk.Label(self.card_proactive, text=self._t("proactive_title"),
+                 font=("Consolas", 8, "bold"), fg=TEXT_DIM, bg=BG_CARD)
+        self.proactive_title_lbl.pack(anchor="w", padx=16, pady=(14, 2))
         
-        tk.Label(self.card_proactive, text="AKTİF — İZLEME MODU",
-                 font=("Consolas", 11, "bold"), fg=TEXT_MAIN, bg=BG_CARD).pack(anchor="w", padx=16, pady=(0, 4))
+        self.proactive_status_lbl = tk.Label(self.card_proactive, text=self._t("proactive_status"),
+                 font=("Consolas", 11, "bold"), fg=TEXT_MAIN, bg=BG_CARD)
+        self.proactive_status_lbl.pack(anchor="w", padx=16, pady=(0, 4))
 
         # EKG / Nabız Dalgası (Canvas)
         self.ekg_canvas = tk.Canvas(self.card_proactive, height=26, bg=BG_CARD, highlightthickness=0)
@@ -832,9 +908,12 @@ class JarvisInterface:
         # 3 Satırlık Monospaced Durum Akışı
         proactive_lines = tk.Frame(self.card_proactive, bg=BG_CARD)
         proactive_lines.pack(fill="x", padx=16, pady=(2, 14), anchor="w")
-        for line_txt in ["> Sistem kaynakları optimize edildi", "> Bağlam belleği senkronize edildi", "> Arka plan ajanları hazır"]:
-            tk.Label(proactive_lines, text=line_txt, font=("Consolas", 8),
-                     fg=TEXT_MUTED, bg=BG_CARD).pack(anchor="w", pady=1)
+        self.proactive_line_lbls = []
+        for key in ("proactive_l1", "proactive_l2", "proactive_l3"):
+            lbl = tk.Label(proactive_lines, text=self._t(key), font=("Consolas", 8),
+                           fg=TEXT_MUTED, bg=BG_CARD)
+            lbl.pack(anchor="w", pady=1)
+            self.proactive_line_lbls.append(lbl)
 
         # KART 2: CANLI TELEMETRİ
         self.card_telemetry = ctk.CTkFrame(
@@ -843,8 +922,9 @@ class JarvisInterface:
         )
         self.card_telemetry.grid(row=0, column=1, sticky="nsew", padx=(6, 0), pady=0)
 
-        tk.Label(self.card_telemetry, text="CANLI TELEMETRİ",
-                 font=("Consolas", 8, "bold"), fg=TEXT_DIM, bg=BG_CARD).pack(anchor="w", padx=16, pady=(14, 2))
+        self.telemetry_title_lbl = tk.Label(self.card_telemetry, text=self._t("live_telemetry"),
+                 font=("Consolas", 8, "bold"), fg=TEXT_DIM, bg=BG_CARD)
+        self.telemetry_title_lbl.pack(anchor="w", padx=16, pady=(14, 2))
 
         # Canlı Dalga Grafiği Canvas
         self.telemetry_canvas = tk.Canvas(self.card_telemetry, height=52, bg=BG_CARD, highlightthickness=0)
@@ -856,11 +936,11 @@ class JarvisInterface:
         telemetry_bottom = tk.Frame(self.card_telemetry, bg=BG_CARD)
         telemetry_bottom.pack(fill="x", padx=16, pady=(4, 12))
         
-        self.lat_lbl = tk.Label(telemetry_bottom, text="GECİKME: 12 ms", font=("Consolas", 8, "bold"),
+        self.lat_lbl = tk.Label(telemetry_bottom, text=self._t("latency_label"), font=("Consolas", 8, "bold"),
                                 fg=TEXT_MUTED, bg=BG_CARD)
         self.lat_lbl.pack(side="left")
 
-        self.flow_lbl = tk.Label(telemetry_bottom, text="VERİ AKIŞI: 84 MB/s", font=("Consolas", 8, "bold"),
+        self.flow_lbl = tk.Label(telemetry_bottom, text=self._t("flow_label"), font=("Consolas", 8, "bold"),
                                  fg=TEXT_MUTED, bg=BG_CARD)
         self.flow_lbl.pack(side="right")
 
@@ -871,8 +951,9 @@ class JarvisInterface:
         )
         self.card_tasks.pack(fill="x", pady=(0, 10))
 
-        tk.Label(self.card_tasks, text="GÖREV AKIŞI",
-                 font=("Consolas", 8, "bold"), fg=TEXT_DIM, bg=BG_CARD).pack(anchor="w", padx=16, pady=(14, 8))
+        self.task_stream_title_lbl = tk.Label(self.card_tasks, text=self._t("task_stream"),
+                 font=("Consolas", 8, "bold"), fg=TEXT_DIM, bg=BG_CARD)
+        self.task_stream_title_lbl.pack(anchor="w", padx=16, pady=(14, 8))
 
         self.tasks_list_frame = tk.Frame(self.card_tasks, bg=BG_CARD)
         self.tasks_list_frame.pack(fill="x", padx=16, pady=(0, 14))
@@ -880,10 +961,10 @@ class JarvisInterface:
         # Örnek başlangıç görevleri (gerçek zaman damgalarıyla)
         now_str = datetime.now().strftime("%H:%M:%S")
         self._task_rows = [
-            ("Sistem Sağlık Taraması", now_str, ACCENT_BLUE),
-            ("Bellek İndeksleme", now_str, GREEN_OK),
-            ("Proaktif Analiz Motoru", now_str, TEXT_DIM),
-            ("Ağ Güvenlik Denetimi", now_str, TEXT_DIM),
+            (self._t("task_health"), now_str, ACCENT_BLUE),
+            (self._t("task_memory"), now_str, GREEN_OK),
+            (self._t("task_proactive"), now_str, TEXT_DIM),
+            (self._t("task_network"), now_str, TEXT_DIM),
         ]
         self._render_task_rows()
 
