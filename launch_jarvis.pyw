@@ -20,6 +20,13 @@ except Exception as e:
     # Kritik hata durumunda bile sessizce logla ve devam etmeyi dene
     pass
 
+# Görev çubuğunda pythonw yerine Jarvis ikonunun görünmesi için AppUserModelID ata
+try:
+    from core.windows_taskbar import set_app_user_model_id
+    set_app_user_model_id("JARVIS.CognitiveOS.Desktop")
+except Exception:
+    pass
+
 # GUI'yi başlat
 from gui.interface import launch_gui
 launch_gui()
