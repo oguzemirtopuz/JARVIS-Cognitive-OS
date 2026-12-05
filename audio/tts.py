@@ -6,6 +6,8 @@ import tempfile
 import edge_tts
 import logging
 
+logger = logging.getLogger("JARVIS.TTS")
+
 # [V15.5] Translation cache — same sentence is translated once, instant return on subsequent calls
 _TRANSLATION_CACHE: dict = {}
 _MAX_CACHE_SIZE = 500  # Bug #7 fix: Cache size limit
@@ -98,7 +100,7 @@ class TextToSpeech:
                         else:
                             pass
                     except Exception as e:
-                        pass
+                        logger.debug(f"TTS çeviri hatası, orijinal metin kullanılacak: {e}")
                 # ──────────────────────────────────────────────────────────
                     
                 retries = 3
@@ -112,10 +114,32 @@ class TextToSpeech:
                         if attempt < retries - 1:
                             await asyncio.sleep(0.5)
                         else:
+                            logger.warning(f"edge-tts ses üretimi başarısız oldu ({voice}): {e}")
                             raise e
                 return False
                 
-            asyncio.run(generate_speech())
+            try:
+                asyncio.run(generate_speech())
+            except Exception as edge_err:
+                # edge-tts başarısız olursa güncelleme damgasını sıfırla ve gTTS yedeğine düş
+                logger.error(f"edge-tts hatası, gTTS yedeği deneniyor: {edge_err}")
+                try:
+                    from core.dependency_guard import invalidate_upgrade_stamp
+                    invalidate_upgrade_stamp()
+                except Exception:
+                    pass
+                try:
+                    from gtts import gTTS
+                    # Orijinal metni Türkçe veya İngilizce olarak oku
+                    tts_fallback = gTTS(text=text, lang="tr", slow=False)
+                    tts_fallback.save(temp_path)
+                except Exception as fallback_err:
+                    logger.error(f"gTTS yedeği de başarısız oldu: {fallback_err}")
+                    raise edge_err
+
+            # Pygame mixer başlatılmamışsa yeniden başlat
+            if not pygame.mixer.get_init():
+                pygame.mixer.init()
             
             # Play the generated file with Pygame
             if os.path.exists(temp_path) and os.path.getsize(temp_path) > 0:
@@ -130,6 +154,7 @@ class TextToSpeech:
                 pygame.time.Clock().tick(10)
                 
         except Exception as e:
+            logger.error(f"TTS oynatma hatası: {e}", exc_info=True)
             return
             
         finally:
