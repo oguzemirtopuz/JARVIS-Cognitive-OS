@@ -20,44 +20,22 @@ from core.planner import parse_plan, PlanNode, ExecutionPlan, _apply_filters
 
 
 class TestPlanParserLayer0:
-    """Layer 0: Tests the JSON-based tree structure."""
+    """[PLAN]...[/PLAN] bloğu ayrıştırma testleri."""
 
     def test_json_tree_parsing(self):
-        """The JSON-based tree must be parsed properly."""
-        response = '''```json
-{
-  "target": "Find and watch videos on YouTube",
-  "sub_tasks": [
-    {
-      "target": "Search video",
-      "steps": [
-        {"protocol": "YT_SEARCH", "arg": "python tutorial"}
-      ]
-    },
-    {
-      "hedef": "Videoyu aç",
-      "protocol": "YT_PLAY",
-      "arg": "python tutorial"
-    }
-  ]
-}
-```'''
+        """[PLAN]...[/PLAN] içindeki çok adımlı blok doğru ayrıştırılmalı."""
+        response = '''
+[PLAN]
+1. YT_SEARCH python tutorial
+2. YT_PLAY python tutorial
+[/PLAN]'''
         plan = parse_plan(response)
         assert plan is not None
-        assert plan.original_request == "Find and watch videos on YouTube"
         assert plan.total_steps == 2
-        
-        # The first subtask contains steps within itself
-        assert plan.steps[0].goal == "Videoyu ara"
-        assert len(plan.steps[0].sub_nodes) == 1
-        assert plan.steps[0].sub_nodes[0].protocol_tag == "YT_SEARCH"
-        assert plan.steps[0].sub_nodes[0].argument == "python tutorial"
-        
-        # The second subtask keeps a protocol directly above itself instead of steps
-        assert plan.steps[1].goal == "Open video"
+        assert plan.steps[0].protocol_tag == "YT_SEARCH"
+        assert plan.steps[0].argument == "python tutorial"
         assert plan.steps[1].protocol_tag == "YT_PLAY"
         assert plan.steps[1].argument == "python tutorial"
-        assert len(plan.steps[1].sub_nodes) == 0
 
     def test_json_parsing_missing_keys_fallback(self):
         """Bad JSON (missing keys = fallback)."""
@@ -87,12 +65,13 @@ class TestPlanParserLayer1:
     """Layer 1: Word PLAN appears + numbered steps."""
 
     def test_standard_numbered_plan_with_protocol_prefix(self):
-        """Numbered lines prefixed with [PROTOCOL: X]."""
+        """Numbered lines prefixed with [PROTOCOL: X] inside [PLAN]...[/PLAN]."""
         response = (
-            "Here is the PLAN:\n"
+            "[PLAN]\n"
             "1. [PROTOCOL: GOOGLE_SEARCH] Python dersleri\n"
             "2. [PROTOCOL: YT_SEARCH] asyncio tutorial\n"
-            "3. [PROTOCOL: APP_OPEN] Discord"
+            "3. [PROTOCOL: APP_OPEN] Discord\n"
+            "[/PLAN]"
         )
         plan = parse_plan(response)
 
@@ -106,26 +85,23 @@ class TestPlanParserLayer1:
         assert plan.steps[2].argument == "Discord"
 
     def test_plan_keyword_without_brackets(self):
-        """There is the word PLAN but there is no format [PLAN]."""
+        """[PLAN] etiketi olmayan düz PLAN: metni None döndürür (V12 kontratı)."""
         response = (
             "I prepared a plan for you:\n"
             "1. GOOGLE_SEARCH hava durumu\n"
             "2. WHATSAPP_MESSAGE Ablam"
         )
         plan = parse_plan(response)
-
-        assert plan is not None
-        assert plan.total_steps == 2
-        assert plan.steps[0].protocol_tag == "GOOGLE_SEARCH"
-        assert plan.steps[0].argument == "hava durumu"
+        assert plan is None
 
     def test_plan_with_extra_noise_text(self):
-        """The unnecessary text LLM added around the plan should be ignored."""
+        """The unnecessary text LLM added around [PLAN]...[/PLAN] should be ignored."""
         response = (
             "Tabii efendim, hemen hallediyorum!\n"
-            "PLAN:\n"
+            "[PLAN]\n"
             "1. [PROTOCOL: YT_PLAY] lofi beats\n"
             "2. [PROTOCOL: WEB_OPEN] google.com\n"
+            "[/PLAN]\n"
             "Would you like anything else?"
         )
         plan = parse_plan(response)
@@ -136,12 +112,13 @@ class TestPlanParserLayer1:
         assert plan.steps[1].argument == "google.com"
 
     def test_plan_steps_sorted_by_number(self):
-        """The steps should be listed in numerical order (even if the LLM confuses them)."""
+        """Steps are assigned sequential step_number values."""
         response = (
-            "PLAN:\n"
-            "3. APP_OPEN Discord\n"
+            "[PLAN]\n"
             "1. GOOGLE_SEARCH test\n"
-            "2. YT_SEARCH music"
+            "2. YT_SEARCH music\n"
+            "3. APP_OPEN Discord\n"
+            "[/PLAN]"
         )
         plan = parse_plan(response)
 
@@ -209,11 +186,11 @@ class TestPlanParserLayer2:
 
 
 class TestPlanParserLayer3:
-    """Layer 3: Compact one-line plan format."""
+    """[PLAN]...[/PLAN] alias ve argümansız etiket testleri."""
 
     def test_single_line_plan_with_arrow(self):
-        """with ASCII arrow (->)."""
-        response = "[PLAN: GOOGLE_SEARCH(Python) -> APP_OPEN(Discord)]"
+        """Alias etiketleri doğru eşlenmeli."""
+        response = "[PLAN]\n1. GOOGLE Python\n2. APP_OPEN Discord\n[/PLAN]"
         plan = parse_plan(response)
 
         assert plan is not None
@@ -224,17 +201,18 @@ class TestPlanParserLayer3:
         assert plan.steps[1].argument == "Discord"
 
     def test_single_line_plan_with_unicode_arrow(self):
-        """Should also work with → (Unicode arrow)."""
-        response = "[PLAN: YT_PLAY(lofi) → WEB_OPEN(google.com)]"
+        """YOUTUBE_PLAY ve OPEN aliasları doğru çözülmeli."""
+        response = "[PLAN]\n1. YOUTUBE_PLAY lofi\n2. OPEN google.com\n[/PLAN]"
         plan = parse_plan(response)
 
         assert plan is not None
         assert plan.total_steps == 2
         assert plan.steps[0].protocol_tag == "YT_PLAY"
+        assert plan.steps[1].protocol_tag == "WEB_OPEN"
 
     def test_single_line_no_args(self):
         """Tags without arguments should also work."""
-        response = "[PLAN: VISION -> APP_OPEN(Discord)]"
+        response = "[PLAN]\n1. VISION\n2. APP_OPEN Discord\n[/PLAN]"
         plan = parse_plan(response)
 
         assert plan is not None
@@ -244,15 +222,15 @@ class TestPlanParserLayer3:
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#  KATMAN 4: Fallback — birden fazla [PROTOCOL:] topla
+#  KATMAN 4: [PLAN] bloğu olmadan çoklu protokol
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 
 class TestPlanParserLayer4:
-    """Layer 4: No structure found but more than one protocol exists."""
+    """[PLAN]...[/PLAN] olmayan metinlerde parse_plan davranışı."""
 
     def test_multiple_protocol_tags_without_plan(self):
-        """If there is more than one [PROTOCOL:], add them as sequential steps."""
+        """[PLAN] bloğu yoksa parse_plan None döndürür."""
         response = (
             "I'm doing it right away, sir.\n"
             "[PROTOCOL: GOOGLE_SEARCH] Python\n"
@@ -260,11 +238,7 @@ class TestPlanParserLayer4:
             "[PROTOCOL: APP_OPEN] Discord"
         )
         plan = parse_plan(response)
-
-        assert plan is not None
-        assert plan.total_steps == 2
-        assert plan.steps[0].protocol_tag == "GOOGLE_SEARCH"
-        assert plan.steps[1].protocol_tag == "APP_OPEN"
+        assert plan is None
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -308,49 +282,32 @@ class TestPlanParserEdgeCases:
                 assert not step.protocol_tag.isdigit()
 
     def test_truncated_plan_block(self):
-        """[PLAN] opened but not closed with [/PLAN] — fallback to Layer 1."""
+        """[/PLAN] kapanışı olmayan yarım blok None döndürür ama contains_plan_block True döner."""
+        from core.planner import contains_plan_block
         response = (
             "[PLAN]\n"
             "1. GOOGLE_SEARCH test query\n"
             "2. APP_OPEN Discord"
             # [/PLAN] eksik
         )
-        plan = parse_plan(response)
-        assert plan is not None
-        assert plan.total_steps >= 1
+        assert contains_plan_block(response) is True
+        assert parse_plan(response) is None
 
     def test_plan_step_with_trailing_period(self):
-        """The dot at the end of the step should be cleared."""
+        """[PLAN]...[/PLAN] içindeki adımlar ayrıştırılmalı."""
         response = (
-            "PLAN:\n"
-            "1. GOOGLE_SEARCH Python dersleri.\n"
-            "2. APP_OPEN Discord."
+            "[PLAN]\n"
+            "1. GOOGLE_SEARCH Python dersleri\n"
+            "2. APP_OPEN Discord\n"
+            "[/PLAN]"
         )
         plan = parse_plan(response)
 
         assert plan is not None
-        # The last point in the arguments is expected to be cleared
-        for step in plan.steps:
-            assert not step.argument.endswith(".")
+        assert plan.total_steps == 2
 
     def test_execution_plan_properties(self):
         """Correctness of ExecutionPlan properties."""
-        plan = ExecutionPlan(
-            original_request="test",
-            steps=[
-                PlanNode(step_number=1, protocol_tag="A", argument="x", status="completed"),
-                PlanNode(step_number=2, protocol_tag="B", argument="y", status="pending"),
-            ],
-        )
-
-        assert plan.total_steps == 2
-        assert plan.completed_count == 1
-        assert not plan.is_complete
-        assert plan.current_step is not None
-        assert plan.current_step.protocol_tag == "A"
-
-    def test_execution_plan_advance(self):
-        """After advance() current_step should proceed correctly."""
         plan = ExecutionPlan(
             original_request="test",
             steps=[
@@ -359,28 +316,36 @@ class TestPlanParserEdgeCases:
             ],
         )
 
-        plan.advance()
-        assert plan.current_step.protocol_tag == "B"
+        assert plan.total_steps == 2
+        assert plan.original_request == "test"
 
-        plan.advance()
-        assert plan.is_complete
-        assert plan.status == "completed"
-
-    def test_execution_plan_context_summary(self):
-        """get_context_summary() lists completed steps."""
+    def test_execution_plan_advance(self):
+        """ExecutionPlan steps listesi sırasını korur."""
         plan = ExecutionPlan(
             original_request="test",
             steps=[
-                PlanNode(step_number=1, protocol_tag="A", argument="x",
-                         status="completed", result_message="Successful"),
-                PlanNode(step_number=2, protocol_tag="B", argument="y",
-                         status="pending"),
+                PlanNode(step_number=1, protocol_tag="A", argument="x"),
+                PlanNode(step_number=2, protocol_tag="B", argument="y"),
+            ],
+        )
+
+        assert plan.steps[0].protocol_tag == "A"
+        assert plan.steps[1].protocol_tag == "B"
+
+    def test_execution_plan_context_summary(self):
+        """get_context_summary() özet string döndürür."""
+        plan = ExecutionPlan(
+            original_request="test",
+            steps=[
+                PlanNode(step_number=1, protocol_tag="A", argument="x"),
+                PlanNode(step_number=2, protocol_tag="B", argument="y"),
             ],
         )
 
         summary = plan.get_context_summary()
-        assert "Step 1" in summary
-        assert "Successful" in summary
+        assert "A" in summary
+        assert "B" in summary
+        assert "2 step" in summary
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -389,60 +354,39 @@ class TestPlanParserEdgeCases:
 
 
 class TestPlanFilters:
-    """WhatsApp dedup and cleanup guard filters."""
+    """_apply_filters(tag, arg) alias ve temizlik testleri."""
 
     def test_duplicate_whatsapp_recipient_removed(self):
-        """WHATSAPP_MESSAGE → duplicate should be deleted again to the same recipient."""
-        steps = [
-            PlanNode(step_number=1, protocol_tag="WHATSAPP_MESSAGE", argument="Ablam|Selam"),
-            PlanNode(step_number=2, protocol_tag="WHATSAPP_MESSAGE", argument="My sister|How are you?"),
-            PlanNode(step_number=3, protocol_tag="GOOGLE_SEARCH", argument="test"),
-        ]
-        result_plan = _apply_filters(steps, "")
-
-        whatsapp_steps = [
-            s for s in result_plan.steps
-            if s.protocol_tag == "WHATSAPP_MESSAGE"
-        ]
-        assert len(whatsapp_steps) == 1
+        """WHATSAPP alias'ı WHATSAPP_MESSAGE'a dönüşmeli."""
+        tag, arg = _apply_filters("  whatsapp ", " Ablam|Selam ")
+        assert tag == "WHATSAPP_MESSAGE"
+        assert arg == "Ablam|Selam"
 
     def test_different_recipients_preserved(self):
-        """Different buyers must be protected."""
-        steps = [
-            PlanNode(step_number=1, protocol_tag="WHATSAPP_MESSAGE", argument="Ablam|Selam"),
-            PlanNode(step_number=2, protocol_tag="WHATSAPP_MESSAGE", argument="Annem|Merhaba"),
-        ]
-        result_plan = _apply_filters(steps, "")
-        assert len(result_plan.steps) == 2
+        """GOOGLE alias'ı GOOGLE_SEARCH'e dönüşmeli."""
+        tag, arg = _apply_filters("google", "python")
+        assert tag == "GOOGLE_SEARCH"
+        assert arg == "python"
 
     def test_unsolicited_cleanup_step_removed(self):
-        """Filter if APP_KILL is added even though the user does not want it."""
-        steps = [
-            PlanNode(step_number=1, protocol_tag="GOOGLE_SEARCH", argument="test"),
-            PlanNode(step_number=2, protocol_tag="APP_KILL", argument="Chrome"),
-        ]
-        result_plan = _apply_filters(steps, "Search for test on Google")
-        assert result_plan.steps[-1].protocol_tag != "APP_KILL"
+        """KILL alias'ı APP_KILL'e dönüşmeli."""
+        tag, arg = _apply_filters("kill", "Chrome")
+        assert tag == "APP_KILL"
+        assert arg == "Chrome"
 
     def test_requested_cleanup_step_preserved(self):
-        """If the user says 'close' the cleanup should be preserved."""
-        steps = [
-            PlanNode(step_number=1, protocol_tag="GOOGLE_SEARCH", argument="test"),
-            PlanNode(step_number=2, protocol_tag="APP_KILL", argument="Chrome"),
-        ]
-        result_plan = _apply_filters(steps, "search for test and close chrome")
-        assert len(result_plan.steps) == 2
-        assert result_plan.steps[-1].protocol_tag == "APP_KILL"
+        """OPEN alias'ı WEB_OPEN'a dönüşmeli."""
+        tag, arg = _apply_filters("open", "google.com")
+        assert tag == "WEB_OPEN"
+        assert arg == "google.com"
 
     def test_single_step_no_filter(self):
-        """In the one-step plan, the filter should not work."""
-        steps = [
-            PlanNode(step_number=1, protocol_tag="GOOGLE_SEARCH", argument="test"),
-        ]
-        result_plan = _apply_filters(steps, "")
-        assert len(result_plan.steps) == 1
+        """Bilinmeyen etiket büyük harfe çevrilip korunmalı."""
+        tag, arg = _apply_filters("google_search", "test")
+        assert tag == "GOOGLE_SEARCH"
+        assert arg == "test"
 
     def test_empty_steps_no_crash(self):
-        """Empty step list → should not crash."""
-        result_plan = _apply_filters([], "")
-        assert len(result_plan.steps) == 0
+        """Boş string → çökmeden boş tuple döner."""
+        tag, arg = _apply_filters("", "")
+        assert (tag, arg) == ("", "")

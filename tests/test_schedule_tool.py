@@ -36,7 +36,7 @@ class TestScheduleToolValidInput:
         )
 
         assert result.success is True
-        assert "5 dakika sonra" in result.speak
+        assert "5 minutes" in result.speak
         mock_scheduler.add_daily.assert_called_once()
 
         # validate add_daily arguments
@@ -54,7 +54,7 @@ class TestScheduleToolValidInput:
 
         before = datetime.now()
         result = await tool.execute(
-            {"reminder": "drink 10|water"},
+            {"reminder": "10|drink water"},
             engine_context={"scheduler": mock_scheduler},
         )
         after = datetime.now()
@@ -97,7 +97,7 @@ class TestScheduleToolValidInput:
 
         assert result.success is True
         action = mock_scheduler.add_daily.call_args[0][2]
-        assert "get ready for tea break" in action
+        assert "get ready for the tea break" in action
 
 
 class TestScheduleToolInvalidInput:
@@ -279,25 +279,35 @@ class TestScheduleToolBuildContext:
     def test_context_contains_scheduler(self):
         """_build_context must include the scheduler (if set)."""
         from core.plan_executor import PlanExecutor
+        from core.state_manager import TaskState
 
         pe = PlanExecutor.__new__(PlanExecutor)
         pe.last_whatsapp_num = None
         pe.last_whatsapp_time = 0
+        pe.last_active_file = None
+        pe.io_bridge = None
+        pe.brain = None
+        pe.memory = None
         mock_scheduler = MagicMock()
         pe.scheduler = mock_scheduler
 
-        ctx = pe._build_context({})
+        ctx = pe._build_context(TaskState(id="1", goal="test"))
         assert "scheduler" in ctx
         assert ctx["scheduler"] is mock_scheduler
 
     def test_context_without_scheduler(self):
         """If the scheduler is not assigned, it should not be in the context."""
         from core.plan_executor import PlanExecutor
+        from core.state_manager import TaskState
 
         pe = PlanExecutor.__new__(PlanExecutor)
         pe.last_whatsapp_num = None
         pe.last_whatsapp_time = 0
+        pe.last_active_file = None
+        pe.io_bridge = None
+        pe.brain = None
+        pe.memory = None
         # scheduler not assigned
 
-        ctx = pe._build_context({})
+        ctx = pe._build_context(TaskState(id="1", goal="test"))
         assert "scheduler" not in ctx

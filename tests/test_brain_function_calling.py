@@ -55,7 +55,7 @@ async def test_function_calling_whatsapp_args(mock_brain):
     mock_brain.client.chat.completions.create = AsyncMock(return_value=mock_response)
     
     result = await mock_brain.think("Tell my sister how are you")
-    assert result == "[PROTOCOL: WHATSAPP_MESSAGE] My sister|How are you?"
+    assert result == "[PROTOCOL: WHATSAPP_MESSAGE] Ablam|Nasılsın?"
 
 @pytest.mark.asyncio
 async def test_function_calling_search_args(mock_brain):
@@ -73,7 +73,7 @@ async def test_function_calling_search_args(mock_brain):
     mock_brain.client.chat.completions.create = AsyncMock(return_value=mock_response)
     
     result = await mock_brain.think("Search for recipes")
-    assert result == "[PROTOCOL: GOOGLE_SEARCH] The best recipes"
+    assert result == "[PROTOCOL: GOOGLE_SEARCH] En iyi yemek tarifleri"
 
 @pytest.mark.asyncio
 async def test_fallback_to_text(mock_brain):

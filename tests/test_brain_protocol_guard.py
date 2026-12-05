@@ -106,6 +106,7 @@ class TestValidProtocols:
             "EPIC_LAUNCH", "CLOSE_LAST_TAB",
             "SYSTEM_SHUTDOWN", "SCHEDULE", "WEB_SEARCH",
             "REMEMBER", "MAP_SHOW", "CHART_SHOW",
+            "LLM_EVAL", "STARTUP_REMINDER", "PYTHON_EXEC", "GOOGLE_TRENDS",
         }
         assert GroqBrain.VALID_PROTOCOLS == expected
 
@@ -256,5 +257,5 @@ class TestSignatureContract:
         import inspect
         sig = inspect.signature(GroqBrain.think)
         params = list(sig.parameters.keys())
-        assert params == ["self", "user_input"]
+        assert params == ["self", "user_input", "bypass_history"]
         assert sig.return_annotation is str

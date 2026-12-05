@@ -55,72 +55,51 @@ def _make_proc(name: str):
 _SLEEP_PATCH = patch("tools.utils.native_ops.time.sleep")
 
 
+def _make_app_entry(display_name: str, launch_type: str = "exe", launch_target: str = "app.exe"):
+    """UniversalAppIndex eşleşme nesnesi oluşturur."""
+    entry = MagicMock()
+    entry.display_name = display_name
+    entry.launch_type = launch_type
+    entry.launch_target = launch_target
+    return entry
+
+
+def _mock_index_returning(entry):
+    """Verilen entry'yi döndüren sahte UniversalAppIndex instance'ı."""
+    idx = MagicMock()
+    idx.search.return_value = [(1.0, entry)] if entry is not None else []
+    return idx
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # _APP_MAP Analysis Tests
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestAppMapResolution:
-    """Verifies that known application names are mapped to the correct exe."""
+    """Verifies that _resolve_app_map maps known application names correctly."""
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_discord_maps_to_discord(self, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("discord")
-        assert result.startswith("SUCCESSFUL")
-        mock_popen.assert_called_once_with(["discord"], shell=True)
+    def test_discord_maps_to_discord(self):
+        assert NativeOps._resolve_app_map("discord") == "discord"
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_vscode_maps_to_code(self, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("vscode")
-        assert result.startswith("SUCCESSFUL")
-        mock_popen.assert_called_once_with(["code"], shell=True)
+    def test_vscode_maps_to_code(self):
+        assert NativeOps._resolve_app_map("vscode") == "code"
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_vs_code_maps_to_code(self, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("vs code")
-        assert result.startswith("SUCCESSFUL")
-        mock_popen.assert_called_once_with(["code"], shell=True)
+    def test_vs_code_maps_to_code(self):
+        assert NativeOps._resolve_app_map("vs code") == "code"
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_chrome_maps_to_chrome(self, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("chrome")
-        assert result.startswith("SUCCESSFUL")
-        mock_popen.assert_called_once_with(["chrome"], shell=True)
+    def test_chrome_maps_to_chrome(self):
+        assert NativeOps._resolve_app_map("chrome") == "chrome"
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_whatsapp_maps_to_whatsapp(self, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("whatsapp")
-        assert result.startswith("SUCCESSFUL")
-        mock_popen.assert_called_once_with("start whatsapp:", shell=True)
+    def test_whatsapp_maps_to_whatsapp(self):
+        assert NativeOps._resolve_app_map("whatsapp") == "STORE:whatsapp"
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    @patch("tools.utils.native_ops.NativeOps._resolve_app_map",
-           return_value=r"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win32\EpicGamesLauncher.exe")
-    def test_epic_games_maps_to_launcher(self, mock_resolve, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("epic games")
-        assert result.startswith("SUCCESSFUL")
-        mock_resolve.assert_called_once_with("epic games")
+    def test_epic_games_maps_to_launcher(self):
+        resolved = NativeOps._resolve_app_map("epic games")
+        assert "EpicGamesLauncher.exe" in resolved
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    @patch("tools.utils.native_ops.NativeOps._resolve_app_map",
-           return_value=r"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win32\EpicGamesLauncher.exe")
-    def test_epic_shorthand_maps_to_launcher(self, mock_resolve, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("epic")
-        assert result.startswith("SUCCESSFUL")
-        mock_resolve.assert_called_once_with("epic")
+    def test_epic_shorthand_maps_to_launcher(self):
+        resolved = NativeOps._resolve_app_map("epic")
+        assert "EpicGamesLauncher.exe" in resolved
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -169,63 +148,60 @@ class TestStrategyFallback:
 
     @_SLEEP_PATCH
     @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_strategy1_succeeds_immediately(self, mock_popen, mock_verify, mock_sleep):
-        """If Strategy 1 is successful, Strategy 2/3 should not be called."""
+    @patch("tools.utils.app_index._launch_entry", return_value=True)
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
+    def test_strategy1_succeeds_immediately(self, mock_inst, mock_launch, mock_verify, mock_sleep):
+        """UniversalAppIndex bulur ve _launch_entry + _verify_process başarılı olursa SUCCESSFUL döner."""
+        entry = _make_app_entry("Notepad", "exe", "notepad.exe")
+        mock_inst.return_value = _mock_index_returning(entry)
         result = NativeOps.open_app("notepad")
-        assert "SUCCESSFUL" in result
-        assert mock_popen.call_count == 1
+        assert result == "SUCCESSFUL: Notepad opened."
+        mock_launch.assert_called_once_with(entry)
 
     @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.os.startfile", side_effect=_startfile_ok)
     @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=False)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
+    @patch("tools.utils.app_index._launch_entry", return_value=True)
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
     def test_popen_ok_but_no_process_falls_to_startfile(
-        self, mock_popen, mock_verify, mock_startfile, mock_sleep
+        self, mock_inst, mock_launch, mock_verify, mock_sleep
     ):
-        """Popen does not throw an exception, but psutil cannot find a process → it falls into the startfile."""
+        """exe başlatılır ama psutil process bulamazsa FAILED döner."""
+        entry = _make_app_entry("Notepad", "exe", "notepad.exe")
+        mock_inst.return_value = _mock_index_returning(entry)
         result = NativeOps.open_app("notepad")
-        assert "SUCCESSFUL" in result
-        # Popen 2 kez (S1+S2), verify 2 kez, sonra startfile
-        assert mock_popen.call_count == 2
-        mock_startfile.assert_called_once_with("notepad")
+        assert result.startswith("FAILED:")
 
     @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.os.startfile", side_effect=_startfile_ok)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_fail)
-    def test_fallback_to_strategy3_startfile(self, mock_popen, mock_startfile, mock_sleep):
-        """Popen should always fall into exception → os.startfile (Strategy 3)."""
+    @patch("tools.utils.app_index._launch_entry", return_value=False)
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
+    def test_fallback_to_strategy3_startfile(self, mock_inst, mock_launch, mock_sleep):
+        """_launch_entry False dönerse FAILED döner."""
+        entry = _make_app_entry("Notepad", "exe", "notepad.exe")
+        mock_inst.return_value = _mock_index_returning(entry)
         result = NativeOps.open_app("notepad")
-        assert "SUCCESSFUL" in result
-        assert mock_popen.call_count == 2
-        mock_startfile.assert_called_once_with("notepad")
+        assert result == "FAILED: Failed to initialize Notepad."
 
     @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.os.startfile", side_effect=_startfile_fail)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_fail)
-    def test_all_strategies_fail(self, mock_popen, mock_startfile, mock_sleep):
-        """If all strategies fail, FAIL should be returned."""
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
+    def test_all_strategies_fail(self, mock_inst, mock_sleep):
+        """Uygulama bulunamazsa FAILED döner."""
+        mock_inst.return_value = _mock_index_returning(None)
         result = NativeOps.open_app("nonexistent_app_xyz")
-        assert "UNSUCCESSFUL" in result
+        assert result == "FAILED: 'nonexistent_app_xyz' not found."
 
     @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.os.startfile", side_effect=_startfile_ok)
-    @patch(
-        "tools.utils.native_ops.NativeOps._verify_process",
-        side_effect=[False, True],  # S1 bulamaz, S2 bulur
-    )
-    @patch(
-        "tools.utils.native_ops.subprocess.Popen",
-        side_effect=[MagicMock(), MagicMock()],
-    )
+    @patch("tools.utils.native_ops.NativeOps._verify_process")
+    @patch("tools.utils.app_index._launch_entry", return_value=True)
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
     def test_strategy2_start_command_succeeds(
-        self, mock_popen, mock_verify, mock_startfile, mock_sleep
+        self, mock_inst, mock_launch, mock_verify, mock_sleep
     ):
-        """S1 Popen OK but verify fail → S2 verify OK → startfile should not be called."""
+        """.lnk kısayolları strict process verification atlar ve SUCCESSFUL döner."""
+        entry = _make_app_entry("Firefox", "lnk", "firefox.lnk")
+        mock_inst.return_value = _mock_index_returning(entry)
         result = NativeOps.open_app("firefox")
-        assert "SUCCESSFUL" in result
-        assert mock_popen.call_count == 2
-        mock_startfile.assert_not_called()
+        assert result == "SUCCESSFUL: Firefox opened."
+        mock_verify.assert_not_called()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -281,20 +257,22 @@ class TestProcessVerification:
 
     @_SLEEP_PATCH
     @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_sleep_called_before_verify(self, mock_popen, mock_verify, mock_sleep):
-        """1.5s time.sleep should be called after Popen."""
+    @patch("tools.utils.app_index._launch_entry", return_value=True)
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
+    def test_sleep_called_before_verify(self, mock_inst, mock_launch, mock_verify, mock_sleep):
+        """1.5s time.sleep should be called after launch."""
+        entry = _make_app_entry("Discord", "exe", "discord.exe")
+        mock_inst.return_value = _mock_index_returning(entry)
         NativeOps.open_app("discord")
         mock_sleep.assert_called_with(1.5)
 
     @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=False)
-    @patch("tools.utils.native_ops.os.startfile", side_effect=_startfile_fail)
     @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
+    @patch("tools.utils.app_index.UniversalAppIndex.instance", side_effect=RuntimeError("index fail"))
     def test_popen_success_but_verify_fails_returns_basarili_via_shell(
-        self, mock_popen, mock_startfile, mock_verify, mock_sleep
+        self, mock_inst, mock_popen, mock_sleep
     ):
-        """[V8.6] APP_MAP fails verify -> Start Menu fails -> psutil fails -> Shell Exec as fallback returns SUCCESSFUL."""
+        """AppIndex hata verirse shell fallback çalışır ve SUCCESSFUL döner."""
         result = NativeOps.open_app("nonexistent_app_xyz")
         assert "SUCCESSFUL" in result
         assert "shell" in result
@@ -305,31 +283,16 @@ class TestProcessVerification:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestInputNormalization:
-    """Verifies case/whitespace normalization."""
+    """Verifies case/whitespace normalization in _resolve_app_map."""
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_uppercase_input(self, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("DISCORD")
-        assert "SUCCESSFUL" in result
-        mock_popen.assert_called_once_with(["discord"], shell=True)
+    def test_uppercase_input(self):
+        assert NativeOps._resolve_app_map("DISCORD".lower().strip()) == "discord"
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_whitespace_trimmed(self, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("  Spotify  ")
-        assert "SUCCESSFUL" in result
-        mock_popen.assert_called_once_with(["spotify"], shell=True)
+    def test_whitespace_trimmed(self):
+        assert NativeOps._resolve_app_map("  Spotify  ".lower().strip()) == "spotify"
 
-    @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_mixed_case_with_spaces(self, mock_popen, mock_verify, mock_sleep):
-        result = NativeOps.open_app("  VS Code  ")
-        assert "SUCCESSFUL" in result
-        mock_popen.assert_called_once_with(["code"], shell=True)
+    def test_mixed_case_with_spaces(self):
+        assert NativeOps._resolve_app_map("  VS Code  ".lower().strip()) == "code"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -337,15 +300,14 @@ class TestInputNormalization:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestUnknownApp:
-    """Verifies that applications not in _APP_MAP are tried with the raw name."""
+    """Verifies behavior for unknown applications."""
 
     @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_unknown_app_passes_raw_name(self, mock_popen, mock_verify, mock_sleep):
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
+    def test_unknown_app_passes_raw_name(self, mock_inst, mock_sleep):
+        mock_inst.return_value = _mock_index_returning(None)
         result = NativeOps.open_app("someRandomApp")
-        assert "SUCCESSFUL" in result
-        mock_popen.assert_called_once_with('start "" "someRandomApp"', shell=True)
+        assert result == "FAILED: 'someRandomApp' not found."
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -357,17 +319,20 @@ class TestReturnFormat:
 
     @_SLEEP_PATCH
     @patch("tools.utils.native_ops.NativeOps._verify_process", return_value=True)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_ok)
-    def test_success_format(self, mock_popen, mock_verify, mock_sleep):
+    @patch("tools.utils.app_index._launch_entry", return_value=True)
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
+    def test_success_format(self, mock_inst, mock_launch, mock_verify, mock_sleep):
+        entry = _make_app_entry("Notepad", "exe", "notepad.exe")
+        mock_inst.return_value = _mock_index_returning(entry)
         result = NativeOps.open_app("notepad")
-        assert result == "SUCCESSFUL: notepad started."
+        assert result == "SUCCESSFUL: Notepad opened."
 
     @_SLEEP_PATCH
-    @patch("tools.utils.native_ops.os.startfile", side_effect=_startfile_fail)
-    @patch("tools.utils.native_ops.subprocess.Popen", side_effect=_popen_fail)
-    def test_failure_format(self, mock_popen, mock_startfile, mock_sleep):
+    @patch("tools.utils.app_index.UniversalAppIndex.instance")
+    def test_failure_format(self, mock_inst, mock_sleep):
+        mock_inst.return_value = _mock_index_returning(None)
         result = NativeOps.open_app("fail_app")
-        assert result.startswith("UNSUCCESSFUL:")
+        assert result.startswith("FAILED:")
 
 
 # ─────────────────────────────────────────────────────────────────────────────

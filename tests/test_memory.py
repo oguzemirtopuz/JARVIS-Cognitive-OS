@@ -41,14 +41,14 @@ class TestMemoryManager:
     def test_init_safe(self, mock_chroma_client):
         """MemoryManager should launch successfully and call the Chroma client."""
         mem = MemoryManager(db_path=":memory:")
-        mem.initialize()
+        mem.setup_memory()
         assert mem.collection is not None
         mock_chroma_client.assert_called_once()
 
     def test_save_memory_sync(self, mock_chroma_client):
         """Synchronous save_memory should successfully add data (metadata check)."""
         mem = MemoryManager(db_path=":memory:")
-        mem.initialize()
+        mem.setup_memory()
         # count should return 0 to bypass duplicate detection
         mem.collection.count.return_value = 0
         doc_id = mem.save_memory(
@@ -68,7 +68,7 @@ class TestMemoryManager:
     async def test_save_memory_async(self, mock_chroma_client):
         """Asynchronous save_memory_async function call validation."""
         mem = MemoryManager(db_path=":memory:")
-        mem.initialize()
+        mem.setup_memory()
         mem.collection.count.return_value = 0
         
         doc_id = await mem.save_memory_async(
@@ -83,7 +83,7 @@ class TestMemoryManager:
     async def test_retrieve_memory_async(self, mock_chroma_client):
         """Asynchronous retrieve_memory_async call validation."""
         mem = MemoryManager(db_path=":memory:")
-        mem.initialize()
+        mem.setup_memory()
         
         results = await mem.retrieve_memory_async("test query", memory_type="episodic")
         # According to our mock_collection.query return type, it should return 1
@@ -123,24 +123,10 @@ class TestReflectorIntegration:
         assert reflection_result["task_type"] == "web"
         assert "GOOGLE_SEARCH, WEB_OPEN" in reflection_result["tool_used"]
 
-        # Verify if save_memory_async is called (1 time)
-        mock_memory.save_memory_async.assert_called_once()
-
-        # Examine the arguments
-        kwargs = mock_memory.save_memory_async.call_args[1]
-        
-        assert kwargs["memory_type"] == "episodic"
-        assert "text" in kwargs
-        assert "[NE YAPTIM]" in kwargs["text"]
-        
-        # Is it included in the requested Episodic Metadata?
-        metadata = kwargs["metadata"]
-        assert metadata["task_id"] == "t123"
-        assert metadata["task_type"] == "web"
-        assert metadata["outcome"] == "partial"
-        assert metadata["tool_used"] == "GOOGLE_SEARCH, WEB_OPEN"
-        assert "reflection_summary" in metadata
-        assert metadata["importance"] == 0.6
+        # Episodic kayıt kaldırıldığı için save_memory_async çağrılmaz, özet summary içinde döner
+        mock_memory.save_memory_async.assert_not_called()
+        assert "summary" in reflection_result
+        assert len(reflection_result["summary"]) > 0
 
     @pytest.mark.asyncio
     async def test_reflector_ignores_non_terminal(self):

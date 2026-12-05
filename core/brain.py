@@ -382,6 +382,8 @@ class GroqBrain:
                         reply = fallback_content
                     else:
                         retry_kwargs = api_kwargs.copy()
+                        retry_kwargs.pop("tools", None)
+                        retry_kwargs.pop("tool_choice", None)
                         # To prevent the fallback content from generating the fake tag over and over again when it is empty:
                         # When we try again, we go through the same list and try our luck,
                         # but in practice this fallback is rarely desired.

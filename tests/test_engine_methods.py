@@ -63,12 +63,12 @@ async def test_engine_replan_success(base_engine):
     node = MagicMock()
     node.protocol_tag = "TEST"
     
-    base_engine.brain.think = AsyncMock(return_value="[PLAN]\n1. SUCCESS test\n[/PLAN]")
+    base_engine.brain.think = AsyncMock(return_value="[PLAN]\n1. GOOGLE_SEARCH test\n[/PLAN]")
     
     # [V8.1] Moved to plan_executor
     new_plan = await base_engine.plan_executor.replan(task_state, plan, node, "error")
     assert new_plan is not None
-    assert new_plan.steps[0].protocol_tag == "SUCCESS"
+    assert new_plan.steps[0].protocol_tag == "GOOGLE_SEARCH"
 
 @pytest.mark.asyncio
 async def test_engine_detect_plan_fallback(base_engine):

@@ -61,7 +61,7 @@ async def test_execute_tool_exception(base_executor):
     
     with pytest.raises(ToolExecutionError) as exc:
         await base_executor.execute_tool("MOCK_TOOL")
-    assert "error while running" in exc.value.message
+    assert "Error running" in exc.value.message
 
 @pytest.mark.asyncio
 async def test_execute_tool_returns_none(base_executor):

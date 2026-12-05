@@ -52,7 +52,7 @@ def test_initialize_idempotent_migration(mock_memory, contacts_file):
     manager = ContactManager(mock_memory, contacts_path=contacts_file)
     
     # First run -> 2 people must be added
-    manager.initialize()
+    manager.setup_contacts()
     assert len(mock_memory.storage) == 2
     assert f"{CONTACT_ID_PREFIX}Alice" in mock_memory.storage
     assert f"{CONTACT_ID_PREFIX}Bob" in mock_memory.storage
@@ -62,7 +62,7 @@ def test_initialize_idempotent_migration(mock_memory, contacts_file):
         json.dump({"Alice": "12345", "Bob": "67890", "Charlie": "11111"}, f)
         
     # Second run -> Only Charlie should be added, old records should be skipped
-    manager.initialize()
+    manager.setup_contacts()
     assert len(mock_memory.storage) == 3
     assert f"{CONTACT_ID_PREFIX}Charlie" in mock_memory.storage
     
@@ -87,7 +87,7 @@ def test_get_profile_fallback_to_json(mock_memory, contacts_file):
 
 def test_initialize_skips_when_no_json(mock_memory):
     manager = ContactManager(mock_memory, contacts_path="non_existent.json")
-    manager.initialize()
+    manager.setup_contacts()
     assert len(mock_memory.storage) == 0
 
 def test_update_after_message(mock_memory, contacts_file):

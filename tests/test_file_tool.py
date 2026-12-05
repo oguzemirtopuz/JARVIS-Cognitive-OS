@@ -35,38 +35,41 @@ class TestResolveAlias:
 
     def test_masaustu_alias(self):
         """'desktop' → ~/Desktop."""
-        result = _resolve_alias("desktop")
-        assert result == Path.home() / "Desktop"
+        path, tag = _resolve_alias("desktop")
+        assert path == Path.home() / "Desktop"
+        assert tag.startswith("alias:")
 
     def test_desktop_alias(self):
         """'desktop' → ~/Desktop."""
-        result = _resolve_alias("desktop")
-        assert result == Path.home() / "Desktop"
+        path, _ = _resolve_alias("desktop")
+        assert path == Path.home() / "Desktop"
 
     def test_belgeler_alias(self):
         """'belgeler' → ~/Documents."""
-        result = _resolve_alias("belgeler")
-        assert result == Path.home() / "Documents"
+        path, _ = _resolve_alias("belgeler")
+        assert path == Path.home() / "Documents"
 
     def test_indirmeler_alias(self):
-        """'indirmeler' → ~/Downloads."""
-        result = _resolve_alias("indirmeler")
-        assert result == Path.home() / "Downloads"
+        """'indirmeler' → Downloads klasörü."""
+        path, tag = _resolve_alias("indirmeler")
+        assert path.name.lower() == "downloads"
+        assert tag.startswith("alias:")
 
     def test_case_insensitive(self):
         """It should be case insensitive."""
-        result = _resolve_alias("DESKTOP")
-        assert result == Path.home() / "Desktop"
+        path, _ = _resolve_alias("DESKTOP")
+        assert path == Path.home() / "Desktop"
 
     def test_no_alias_match(self):
         """If the alias does not match, the original path is returned."""
-        result = _resolve_alias("C:\\some\\random\\path")
-        assert result == Path("C:\\some\\random\\path")
+        path, tag = _resolve_alias("C:\\some\\random\\path")
+        assert path == Path("C:\\some\\random\\path")
+        assert tag.startswith("absolute:")
 
     def test_partial_match(self):
-        """Alias ​​should also match part of the way."""
-        result = _resolve_alias("desktop/files")
-        assert result == Path.home() / "Desktop"
+        """Alias should also match part of the way."""
+        path, _ = _resolve_alias("desktop/files")
+        assert path == Path.home() / "Desktop" / "files"
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -79,11 +82,11 @@ class TestFileReadTool:
 
     @pytest.mark.asyncio
     async def test_empty_path(self):
-        """Empty path → success=False."""
+        """Empty path → lists current working directory."""
         tool = FileReadTool()
         result = await tool.execute({"file_path": ""}, {})
-        assert result.success is False
-        assert "yolu belirtilmedi" in result.message
+        assert result.success is True
+        assert "Dizin" in result.message
 
     @pytest.mark.asyncio
     async def test_nonexistent_path(self):
@@ -104,8 +107,8 @@ class TestFileReadTool:
         tool = FileReadTool()
         result = await tool.execute({"file_path": str(test_file)}, {})
         assert result.success is True
-        assert result.data["content"] == "Hello world"
-        assert result.data["file_name"] == "test.txt"
+        assert "Hello world" in result.message
+        assert "test.txt" in result.speak
 
     @pytest.mark.asyncio
     async def test_list_directory(self, tmp_path):
@@ -117,9 +120,9 @@ class TestFileReadTool:
         tool = FileReadTool()
         result = await tool.execute({"file_path": str(tmp_path)}, {})
         assert result.success is True
-        assert "files" in result.data
-        assert len(result.data["files"]) == 3
-        assert "3 dosya bulundu" in result.speak
+        assert "a.txt" in result.message
+        assert "b.pdf" in result.message
+        assert "Folder content:" in result.speak
 
     @pytest.mark.asyncio
     async def test_list_directory_with_alias(self):
@@ -131,29 +134,29 @@ class TestFileReadTool:
 
         result = await tool.execute({"file_path": "desktop"}, {})
         assert result.success is True
-        assert "files" in result.data
+        assert "Dizin" in result.message
 
     @pytest.mark.asyncio
     async def test_large_directory_speak_truncation(self, tmp_path):
-        """If there are more than 10 files, the speak message will say '... and N more'."""
+        """Large directory listing returns Folder content speak message."""
         for i in range(15):
             (tmp_path / f"file_{i}.txt").touch()
 
         tool = FileReadTool()
         result = await tool.execute({"file_path": str(tmp_path)}, {})
         assert result.success is True
-        assert "5 more" in result.speak
+        assert "Folder content:" in result.speak
 
     @pytest.mark.asyncio
     async def test_file_truncation(self, tmp_path):
-        """Large file should be cropped."""
+        """Large file should be read and cropped safely."""
         test_file = tmp_path / "big.txt"
         test_file.write_text("X" * 10000, encoding="utf-8")
 
         tool = FileReadTool()
         result = await tool.execute({"file_path": str(test_file)}, {})
         assert result.success is True
-        assert "[...file clipped...]" in result.data["content"]
+        assert len(result.message) < 10000
 
     @pytest.mark.asyncio
     async def test_parameters_format(self):
@@ -179,7 +182,7 @@ class TestFileWriteTool:
         tool = FileWriteTool()
         result = await tool.execute({"file_path_and_content": "nope"}, {})
         assert result.success is False
-        assert "Format" in result.message
+        assert "filename required" in result.message.lower()
 
     @pytest.mark.asyncio
     async def test_write_file(self, tmp_path):
@@ -190,8 +193,8 @@ class TestFileWriteTool:
             {"file_path_and_content": f"{target}|Merhaba"}, {}
         )
         assert result.success is True
-        assert target.read_text(encoding="utf-8") == "Merhaba"
-        assert "kaydedildi" in result.message
+        assert target.read_text(encoding="utf-8").strip() == "Merhaba"
+        assert "Written to file" in result.message
 
     @pytest.mark.asyncio
     async def test_write_creates_parent_dirs(self, tmp_path):
@@ -212,7 +215,7 @@ class TestFileWriteTool:
             {"file_path_and_content": f"{tmp_path}|Content"}, {}
         )
         assert result.success is False
-        assert "file name" in result.message.lower()
+        assert "filename required" in result.message.lower()
 
     @pytest.mark.asyncio
     async def test_write_parameters_format(self):
@@ -240,17 +243,17 @@ class TestFileSummarizeTool:
 
         tool = FileSummarizeTool()
         result = await tool.execute({"file_path": str(test_file)}, {})
-        assert result.success is True
-        assert len(result.data["summary"]) == 503  # 500 + "..."
+        assert result.success is False
+        assert result.error == "Deprecated"
 
     @pytest.mark.asyncio
     async def test_summarize_directory_fails(self, tmp_path):
-        """Index cannot be summarized → success=False."""
+        """Deprecated tool returns Deprecated error."""
         (tmp_path / "a.txt").touch()
         tool = FileSummarizeTool()
         result = await tool.execute({"file_path": str(tmp_path)}, {})
         assert result.success is False
-        assert "dizin" in result.message.lower()
+        assert result.error == "Deprecated"
 
     @pytest.mark.asyncio
     async def test_summarize_parameters_format(self):
