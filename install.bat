@@ -301,7 +301,7 @@ set "DESKTOP=%USERPROFILE%\Desktop"
     echo oLink.TargetPath = "%PYTHONW%"
     echo oLink.Arguments = """%TARGET_SCRIPT%"""
     echo oLink.WorkingDirectory = "%PROJ_DIR%"
-    echo oLink.IconLocation = "%ICON_PATH%"
+    echo oLink.IconLocation = "%ICON_PATH%,0"
     echo oLink.Description = "J.A.R.V.I.S. - Just A Rather Very Intelligent System"
     echo oLink.Save
 ) > "%VBS_FILE%"

@@ -2137,7 +2137,7 @@ $s.WorkingDirectory = "{project_dir}"
 $s.Description     = "J.A.R.V.I.S. AI Assistant"
 '''
                 if os.path.exists(icon_path):
-                    ps += f'$s.IconLocation = "{icon_path}"\n'
+                    ps += f'$s.IconLocation = "{icon_path},0"\n'
                 ps += "$s.Save()"
                 subprocess.run(["powershell", "-Command", ps], capture_output=True, timeout=10)
             config_file = os.path.join(project_dir, ".jarvis_autostart")
