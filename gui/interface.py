@@ -1058,7 +1058,7 @@ class JarvisInterface:
                 row, text=ts, font=(FONT_MONO, 9), fg=t["text_dim"], bg=t["bg_surface"], width=9, anchor="w"
             ).pack(side="left", pady=9)
             tk.Label(
-                row, text=name, font=(FONT_SANS, 9.5), fg=t["text_main"], bg=t["bg_surface"],
+                row, text=name, font=(FONT_SANS, 10), fg=t["text_main"], bg=t["bg_surface"],
                 anchor="w", wraplength=480, justify="left"
             ).pack(side="left", fill="x", expand=True, padx=8, pady=9)
             st_color = t["ok"] if status_kind == "ok" else t["err"] if status_kind == "err" else t["accent"]
@@ -1124,7 +1124,7 @@ class JarvisInterface:
         tk.Frame(card, bg=t["border"], height=1).pack(fill="x", padx=14)
 
         tk.Label(
-            card, text=content, font=(FONT_SANS, 9.5), fg=t["text_main"], bg=t["bg_app"],
+            card, text=content, font=(FONT_SANS, 10), fg=t["text_main"], bg=t["bg_app"],
             wraplength=580, justify="left", anchor="w"
         ).pack(fill="x", padx=14, pady=(8, 10))
 
@@ -1207,7 +1207,7 @@ class JarvisInterface:
 
         tk.Frame(card, bg=t["border"], height=1).pack(fill="x", padx=14)
         tk.Label(
-            card, text=f"{lat:.5f}, {lon:.5f}  (zoom {zoom})", font=(FONT_MONO, 8.5),
+            card, text=f"{lat:.5f}, {lon:.5f}  (zoom {zoom})", font=(FONT_MONO, 9),
             fg=t["text_muted"], bg=t["bg_app"], anchor="w"
         ).pack(fill="x", padx=14, pady=(8, 6))
 
@@ -1360,16 +1360,16 @@ class JarvisInterface:
             meta_row.pack(fill="x")
             tk.Label(
                 meta_row, text=type_labels.get(mtype, mtype).upper(),
-                font=(FONT_MONO, 7.5, "bold"), fg=stripe_color, bg=t["bg_app"]
+                font=(FONT_MONO, 8, "bold"), fg=stripe_color, bg=t["bg_app"]
             ).pack(side="left")
 
             imp = mem.get("importance", 0.5)
             tk.Label(
-                meta_row, text=f"{imp:.2f}", font=(FONT_MONO, 7.5),
+                meta_row, text=f"{imp:.2f}", font=(FONT_MONO, 8),
                 fg=t["text_muted"], bg=t["bg_app"]
             ).pack(side="left", padx=10)
             tk.Label(
-                meta_row, text=mem.get("age_label", ""), font=(FONT_MONO, 7.5),
+                meta_row, text=mem.get("age_label", ""), font=(FONT_MONO, 8),
                 fg=t["text_dim"], bg=t["bg_app"]
             ).pack(side="right")
 
@@ -1464,7 +1464,7 @@ class JarvisInterface:
         self.set_row1.pack(fill="x", padx=16, pady=(12, 4))
         self.set_scr_interval_lbl = tk.Label(
             self.set_row1, text=self._t("scr_interval"),
-            font=(FONT_SANS, 9.5), fg=t["text_main"], bg=t["bg_app"]
+            font=(FONT_SANS, 10), fg=t["text_main"], bg=t["bg_app"]
         )
         self.set_scr_interval_lbl.pack(side="left")
 
@@ -1490,7 +1490,7 @@ class JarvisInterface:
 
         self.set_token_warning_lbl = tk.Label(
             self.analysis_frame, text=self._t("token_warning"),
-            font=(FONT_SANS, 8.5), fg=t["secondary"], bg=t["bg_app"]
+            font=(FONT_SANS, 9), fg=t["secondary"], bg=t["bg_app"]
         )
         if curr_val == 300:
             self.set_token_warning_lbl.pack(anchor="e", padx=16, pady=(2, 4))
@@ -1519,7 +1519,7 @@ class JarvisInterface:
         self.set_row2.pack(fill="x", padx=16, pady=(12, 8))
         self.set_auto_start_switch = ctk.CTkSwitch(
             self.set_row2, text=self._t("auto_start_pc"), text_color=t["text_main"],
-            font=(FONT_SANS, 9.5), fg_color=t["border_strong"], progress_color=t["accent"],
+            font=(FONT_SANS, 10), fg_color=t["border_strong"], progress_color=t["accent"],
             command=self._on_auto_start_change,
         )
         self.set_auto_start_switch.pack(side="left")
@@ -1531,7 +1531,7 @@ class JarvisInterface:
         self.set_row_theme.pack(fill="x", padx=16, pady=(8, 8))
         self.set_theme_lbl = tk.Label(
             self.set_row_theme, text=self._t("theme_label"),
-            font=(FONT_SANS, 9.5), fg=t["text_main"], bg=t["bg_app"]
+            font=(FONT_SANS, 10), fg=t["text_main"], bg=t["bg_app"]
         )
         self.set_theme_lbl.pack(side="left")
 
@@ -1553,7 +1553,7 @@ class JarvisInterface:
         self.set_row3.pack(fill="x", padx=16, pady=(8, 16))
         self.set_lang_lbl = tk.Label(
             self.set_row3, text=self._t("language_select"),
-            font=(FONT_SANS, 9.5), fg=t["text_main"], bg=t["bg_app"]
+            font=(FONT_SANS, 10), fg=t["text_main"], bg=t["bg_app"]
         )
         self.set_lang_lbl.pack(side="left")
 
@@ -1610,12 +1610,12 @@ class JarvisInterface:
 
         self.voice_lbl = tk.Label(
             self.bottom_inner, text=self._t("voice_mode_label"),
-            font=(FONT_SANS, 9.5), fg=t["text_muted"], bg=t["bg_surface"], anchor="w"
+            font=(FONT_SANS, 10), fg=t["text_muted"], bg=t["bg_surface"], anchor="w"
         )
         self.voice_lbl.pack(side="left", fill="x", expand=True)
 
         self.text_entry = ctk.CTkTextbox(
-            self.bottom_inner, font=(FONT_MONO, 10.5),
+            self.bottom_inner, font=(FONT_MONO, 10),
             fg_color=t["bg_app"], border_color=t["border_strong"],
             text_color=t["text_main"], height=34, wrap="word", border_width=1,
             corner_radius=2,
@@ -2055,7 +2055,7 @@ class JarvisInterface:
         frm.pack(fill="both", expand=True)
         tk.Frame(frm, bg=t["ok"], width=3).pack(side="left", fill="y")
         tk.Label(
-            frm, text=message, font=(FONT_SANS, 9.5), fg=t["text_main"], bg=t["bg_surface"],
+            frm, text=message, font=(FONT_SANS, 10), fg=t["text_main"], bg=t["bg_surface"],
             padx=14, pady=10
         ).pack(side="left")
 
@@ -2325,7 +2325,7 @@ class JarvisInterface:
         ).pack(fill="x", padx=22, pady=(20, 6))
         tk.Label(
             dialog, text=self._t("autostart_question"),
-            font=(FONT_SANS, 9.5), fg=t["text_muted"], bg=t["bg_surface"],
+            font=(FONT_SANS, 10), fg=t["text_muted"], bg=t["bg_surface"],
             wraplength=396, justify="left", anchor="w"
         ).pack(fill="x", padx=22, pady=(0, 18))
 
@@ -2346,12 +2346,12 @@ class JarvisInterface:
             dialog.destroy()
 
         ctk.CTkButton(
-            btn_row, text=self._t("autostart_yes"), font=(FONT_SANS, 9.5, "bold"),
+            btn_row, text=self._t("autostart_yes"), font=(FONT_SANS, 10, "bold"),
             fg_color=t["accent"], hover_color=t["accent_hover"], text_color=t["accent_fg"],
             height=34, corner_radius=2, command=on_yes
         ).pack(side="right", padx=(8, 0))
         ctk.CTkButton(
-            btn_row, text=self._t("autostart_no"), font=(FONT_SANS, 9.5),
+            btn_row, text=self._t("autostart_no"), font=(FONT_SANS, 10),
             fg_color=t["bg_subtle"], hover_color=t["bg_hover"], text_color=t["text_main"],
             height=34, corner_radius=2, command=on_no
         ).pack(side="right")
