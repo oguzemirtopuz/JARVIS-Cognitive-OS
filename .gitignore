@@ -50,3 +50,7 @@ validation_reports/
 validation/
 errors/
 settings.json
+
+# Gizli ve yerel yapay zeka dosyalari
+GEMINI.md
+gemini.md
