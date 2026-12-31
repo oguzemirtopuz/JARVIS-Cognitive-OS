@@ -21,7 +21,8 @@ class UserSettings:
         self.default_settings = {
             "screen_analysis_interval": 900,  # in seconds (15 minutes)
             "auto_start": False,
-            "language": "tr"
+            "language": "tr",
+            "theme": "dark"
         }
         self.settings = self.default_settings.copy()
         self.load()
